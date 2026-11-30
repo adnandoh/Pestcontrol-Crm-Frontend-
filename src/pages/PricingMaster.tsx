@@ -40,6 +40,18 @@ const SERVICE_PACKAGES = [
   'Hotel / Commercial',
 ];
 
+/** Must match website booking size chips / PREMISE_SIZE_TO_AREA exactly. */
+const RESIDENTIAL_AREA_SUGGESTIONS = [
+  'Kitchen Only',
+  '1 RK',
+  '1 BHK',
+  '2 BHK',
+  '3 BHK',
+  '4 BHK',
+  '5 BHK',
+  '6 BHK',
+];
+
 const PLAN_TYPES = [
   'One Time Service',
   'AMC 3 Services',
@@ -238,20 +250,21 @@ const PricingMaster: React.FC = () => {
   );
   /**
    * Area keys are free text but must match the booking form's size option
-   * exactly, so suggest the ones already used in the same segment. Drawn from
-   * the loaded page rather than the whole table — enough to stop a typo.
+   * exactly. Always offer curated residential chips (incl. Kitchen Only), then
+   * API suggestions + values already used for this property category.
    */
-  const areaKeySuggestions = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          rates
-            .filter((r) => r.property_category === formData.property_category)
-            .map((r) => r.area_key),
-        ),
-      ).sort(),
-    [rates, formData.property_category],
-  );
+  const areaKeySuggestions = useMemo(() => {
+    const fromRates = rates
+      .filter((r) => r.property_category === formData.property_category)
+      .map((r) => r.area_key);
+    const curated =
+      formData.property_category === 'residential' || formData.property_category === 'villa'
+        ? RESIDENTIAL_AREA_SUGGESTIONS
+        : [];
+    return Array.from(
+      new Set([...(options?.area_keys ?? []), ...curated, ...fromRates].filter(Boolean)),
+    );
+  }, [rates, formData.property_category, options?.area_keys]);
 
   const planGroups = useMemo(() => buildPlanGroups(cityPlanTypes), [cityPlanTypes]);
 
@@ -794,7 +807,7 @@ const PricingMaster: React.FC = () => {
                 <input
                   value={formData.area_key}
                   onChange={(e) => setFormData({ ...formData, area_key: e.target.value })}
-                  placeholder="e.g. 1 BHK, 2 BHK, Up to 1,000 Sq.Ft."
+                  placeholder="e.g. Kitchen Only, 1 BHK, 2 BHK, Up to 1,000 Sq.Ft."
                   className={pricingFieldClass}
                   list="pricing-area-keys"
                   required
@@ -805,7 +818,7 @@ const PricingMaster: React.FC = () => {
                   ))}
                 </datalist>
                 <p className="mt-1.5 text-xs text-slate-500">
-                  Must match the booking form's size option exactly.
+                  Must match the booking form size exactly (use Kitchen Only for kitchen-only jobs).
                 </p>
               </div>
               <div>

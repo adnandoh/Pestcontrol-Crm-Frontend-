@@ -316,7 +316,15 @@ const EditJobCard: React.FC = () => {
         prevMasterStateRef.current = data.master_state ?? undefined;
         
         const formattedDate = data.schedule_datetime ? dayjs(data.schedule_datetime).tz("Asia/Kolkata").format('YYYY-MM-DD') : '';
-        const savedPrice = Number.parseFloat(String(data.price ?? '0')) || 0;
+        // Prefer taxable_amount (excl-GST agreed base shown on View Bookings), then price.
+        const savedPrice =
+          Number.parseFloat(
+            String(
+              data.taxable_amount != null && String(data.taxable_amount).trim() !== ''
+                ? data.taxable_amount
+                : data.price ?? '0',
+            ),
+          ) || 0;
         savedPriceOnLoadRef.current = savedPrice;
 
         setFormData({
@@ -349,7 +357,7 @@ const EditJobCard: React.FC = () => {
           payment_mode: data.payment_mode === 'Cash' || data.payment_mode === 'Online' ? data.payment_mode : undefined,
           assigned_to: data.assigned_to || '',
           technician: data.technician,
-          price: data.price?.toString() || '0.00',
+          price: savedPrice > 0 ? savedPrice.toFixed(2) : (data.price?.toString() || '0.00'),
           next_service_date: data.next_service_date || '',
           reference: data.reference || '',
           notes: data.notes || '',
@@ -395,7 +403,20 @@ const EditJobCard: React.FC = () => {
           setServiceConfigs(serviceItemsToConfigMap(normalizedItems));
           // Always treat line amounts as excl-GST base so WhatsApp / UI show
           // "amount + GST" from the agreed figure (including discounts).
-          const pricedItems = applyGstModeToServiceItems(normalizedItems, 'GST_EXCLUSIVE');
+          let pricedItems = applyGstModeToServiceItems(normalizedItems, 'GST_EXCLUSIVE');
+          const itemsTaxable = summarizeGstPricing(pricedItems).taxable;
+          // Keep the saved booking amount (list view) when line bases still have
+          // a stale catalog figure (e.g. Bed Bugs 1 BHK ₹2500 vs agreed ₹2000).
+          if (
+            savedPrice > 0
+            && itemsTaxable > 0
+            && Math.abs(itemsTaxable - savedPrice) > 0.009
+          ) {
+            pricedItems = applyGstModeToServiceItems(
+              syncServiceItemAmountsToTotal(pricedItems, savedPrice),
+              'GST_EXCLUSIVE',
+            );
+          }
           setGstMode('GST_EXCLUSIVE');
           setApplyGstMode(true);
           setIsPriceManuallyEdited(true);
@@ -403,8 +424,9 @@ const EditJobCard: React.FC = () => {
           setServiceItems(pricedItems);
           setPriceBreakdown(priceLinesFromServiceItems(pricedItems));
           const taxableSum = summarizeGstPricing(pricedItems).taxable;
-          if (taxableSum > 0) {
-            setFormData((prev) => ({ ...prev, price: taxableSum.toFixed(2) }));
+          const displayPrice = savedPrice > 0 ? savedPrice : taxableSum;
+          if (displayPrice > 0) {
+            setFormData((prev) => ({ ...prev, price: displayPrice.toFixed(2) }));
           }
         } else {
           setSelectedPackages(packages);
@@ -1263,10 +1285,11 @@ const EditJobCard: React.FC = () => {
                      <>
                      <div className="text-4xl font-black text-gray-900 flex items-center">
                         <span className="text-2xl mr-1 text-gray-400">₹</span>
-                        {(applyGstMode
-                          ? bookingGst.taxable
-                          : gstSummary.hasGstMeta
-                            ? gstSummary.base
+                        {(
+                          // Match Create Booking: never replace a saved booking amount
+                          // with live Rate Master catalog (gstSummary.base).
+                          bookingGst.taxable > 0
+                            ? bookingGst.taxable
                             : Number(formData.price) || 0
                         ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                      </div>

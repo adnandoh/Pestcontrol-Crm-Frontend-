@@ -1943,6 +1943,8 @@ export interface PricingRateOptions {
   service_packages: string[];
   plan_types: string[];
   billing_bases: string[];
+  /** Curated + stored area keys (includes Kitchen Only for website booking). */
+  area_keys?: string[];
   property_categories: { value: PricingPropertyCategory; label: string }[];
 }
 

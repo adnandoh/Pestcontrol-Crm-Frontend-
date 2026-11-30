@@ -1427,6 +1427,7 @@ export function allowsEditableServicePricing(
 }
 
 export const BHK_AREA_VALUES = [
+  'Kitchen Only',
   '1 RK',
   '1 BHK',
   '2 BHK',

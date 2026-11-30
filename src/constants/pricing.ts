@@ -152,11 +152,12 @@ export const PRICING_DATA: any = {
 };
 
 export const PROPERTY_LOCATIONS = [
+  'Kitchen Only',
   '1 RK',
   '1 BHK',
   '2 BHK',
   '3 BHK',
-  '4 BHK'
+  '4 BHK',
 ];
 
 export const SERVICE_TYPES: any = {
