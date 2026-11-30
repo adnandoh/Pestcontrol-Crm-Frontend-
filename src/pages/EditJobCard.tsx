@@ -542,10 +542,6 @@ const EditJobCard: React.FC = () => {
     [servicePackageOptions.join('|'), selectedPackages.join('|')],
   );
 
-  const gstSummary = useMemo(
-    () => computeBookingGstSummary(serviceConfigs, pricingConfig),
-    [serviceConfigs, pricingConfig],
-  );
   const bookingGst = useMemo(() => summarizeGstPricing(serviceItems), [serviceItems]);
 
   /** Same per-service price boxes as Home — including commercial after Done. */
