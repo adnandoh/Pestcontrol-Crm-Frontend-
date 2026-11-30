@@ -31,14 +31,27 @@ import {
 } from '../utils/pricingPlanGroups';
 import { cn } from '../utils/cn';
 
+/**
+ * Live 2026 chart packages. Standard / Premium are separate service names
+ * (same pattern as 1 BHK — Kitchen Only rates are added under each).
+ */
 const SERVICE_PACKAGES = [
-  'Cockroach / Ants',
+  'Cockroach Standard',
+  'Cockroach Premium',
   'Bed Bugs',
+  'Termite Spot Treatment',
   'Termite',
-  'Rodent',
-  'Mosquito',
+  'Regular Rodent',
+  'Kill-Rodent System',
+  'Mosquito Cold Fogging',
+  'Mosquito Thermal Fogging',
+  'Wood Borer',
+  'General Pest Control',
   'Hotel / Commercial',
 ];
+
+const COCKROACH_STANDARD = 'Cockroach Standard';
+const COCKROACH_PREMIUM = 'Cockroach Premium';
 
 /** Must match website booking size chips / PREMISE_SIZE_TO_AREA exactly. */
 const RESIDENTIAL_AREA_SUGGESTIONS = [
@@ -51,6 +64,21 @@ const RESIDENTIAL_AREA_SUGGESTIONS = [
   '5 BHK',
   '6 BHK',
 ];
+
+function isCockroachTreatmentPackage(service: string): boolean {
+  const n = service.trim().toLowerCase();
+  return (
+    n === 'cockroach standard'
+    || n === 'cockroach premium'
+    || n === 'cockroach / ants'
+    || n === 'cockroach'
+    || n === 'ants'
+  );
+}
+
+function cockroachTreatmentFromPackage(service: string): 'standard' | 'premium' {
+  return service.trim().toLowerCase().includes('premium') ? 'premium' : 'standard';
+}
 
 const PLAN_TYPES = [
   'One Time Service',
@@ -111,7 +139,7 @@ const categoryLabel = (value: string) =>
 
 const emptyForm = (): PricingRateFormData => ({
   region: 0,
-  service_package: 'Cockroach / Ants',
+  service_package: COCKROACH_STANDARD,
   plan_type: 'One Time Service',
   area_key: '',
   property_category: 'residential',
@@ -401,9 +429,17 @@ const PricingMaster: React.FC = () => {
   const openCreate = () => {
     setSelectedRate(null);
     setFormError('');
+    const preferredService =
+      activeService !== 'all' ? activeService : COCKROACH_STANDARD;
+    const preferredPlan =
+      activePlan !== 'all' && planGroups.find((g) => g.id === activePlan)?.planTypes[0]
+        ? planGroups.find((g) => g.id === activePlan)!.planTypes[0]
+        : 'One Time Service';
     setFormData({
       ...emptyForm(),
       region: activeRegionId ?? regions[0]?.id ?? 0,
+      service_package: preferredService,
+      plan_type: preferredPlan,
     });
     setIsModalOpen(true);
   };
@@ -739,6 +775,38 @@ const PricingMaster: React.FC = () => {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
                   Service <span className="text-red-500">*</span>
                 </label>
+                {isCockroachTreatmentPackage(formData.service_package) ? (
+                  <div className="mb-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={cn(
+                        'h-9 rounded-full border px-4 text-xs font-bold transition-colors',
+                        cockroachTreatmentFromPackage(formData.service_package) === 'standard'
+                          ? 'border-[#2d8a2f] bg-[#2d8a2f] text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
+                      )}
+                      onClick={() =>
+                        setFormData({ ...formData, service_package: COCKROACH_STANDARD })
+                      }
+                    >
+                      Standard
+                    </button>
+                    <button
+                      type="button"
+                      className={cn(
+                        'h-9 rounded-full border px-4 text-xs font-bold transition-colors',
+                        cockroachTreatmentFromPackage(formData.service_package) === 'premium'
+                          ? 'border-[#2d8a2f] bg-[#2d8a2f] text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
+                      )}
+                      onClick={() =>
+                        setFormData({ ...formData, service_package: COCKROACH_PREMIUM })
+                      }
+                    >
+                      Premium
+                    </button>
+                  </div>
+                ) : null}
                 <select
                   value={formData.service_package}
                   onChange={(e) => setFormData({ ...formData, service_package: e.target.value })}
@@ -750,7 +818,9 @@ const PricingMaster: React.FC = () => {
                   ))}
                 </select>
                 <p className="mt-1.5 text-xs text-slate-500">
-                  Existing service names only, so the booking list stays clean.
+                  {isCockroachTreatmentPackage(formData.service_package)
+                    ? 'Kitchen Only / BHK sizes need a separate rate under Standard and under Premium — same as 1 BHK.'
+                    : 'Existing service names only, so the booking list stays clean.'}
                 </p>
               </div>
               <div>
@@ -804,6 +874,26 @@ const PricingMaster: React.FC = () => {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
                   Area / size key <span className="text-red-500">*</span>
                 </label>
+                {(formData.property_category === 'residential'
+                  || formData.property_category === 'villa') && (
+                  <div className="mb-2 flex flex-wrap gap-2">
+                    {RESIDENTIAL_AREA_SUGGESTIONS.map((area) => (
+                      <button
+                        key={area}
+                        type="button"
+                        className={cn(
+                          'h-8 rounded-full border px-3 text-[11px] font-bold transition-colors',
+                          formData.area_key === area
+                            ? 'border-[#2d8a2f] bg-[#2d8a2f] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
+                        )}
+                        onClick={() => setFormData({ ...formData, area_key: area })}
+                      >
+                        {area}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <input
                   value={formData.area_key}
                   onChange={(e) => setFormData({ ...formData, area_key: e.target.value })}
@@ -818,7 +908,10 @@ const PricingMaster: React.FC = () => {
                   ))}
                 </datalist>
                 <p className="mt-1.5 text-xs text-slate-500">
-                  Must match the booking form size exactly (use Kitchen Only for kitchen-only jobs).
+                  {formData.area_key === 'Kitchen Only'
+                    && isCockroachTreatmentPackage(formData.service_package)
+                    ? `Saving under ${formData.service_package}. Add the other treatment (Standard/Premium) as a second rate with the same Kitchen Only size.`
+                    : 'Must match the booking form size exactly (use Kitchen Only for kitchen-only jobs).'}
                 </p>
               </div>
               <div>

@@ -626,6 +626,11 @@ export function getAreaOptions(
     fromMatrix.push(...filterAreasForCommercialType(raw, commercialType, service, config));
   }
   if (fromMatrix.length > 0) {
+    // Keep website size chips (Kitchen Only, BHK…) selectable for home jobs even
+    // when only some sizes already have Rate Master rows — same list as Rate Master.
+    if (commercialType === 'home') {
+      return Array.from(new Set([...BHK_AREA_VALUES, ...fromMatrix]));
+    }
     return Array.from(new Set(fromMatrix));
   }
 
