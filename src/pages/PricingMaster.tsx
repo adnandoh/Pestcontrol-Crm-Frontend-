@@ -30,6 +30,7 @@ import {
   type PricingPlanGroupId,
 } from '../utils/pricingPlanGroups';
 import { cn } from '../utils/cn';
+import { isApiError } from '../utils/errors';
 
 /**
  * Live 2026 chart packages. Standard / Premium are separate service names
@@ -169,13 +170,18 @@ function previewGst(amount: number, gstPercent: number, includes: boolean) {
 }
 
 /**
- * Surface the API's actual complaint instead of a generic failure. Duplicate
- * region+service+plan+area rows and a floor above the rate both come back as
- * DRF field errors, and staff cannot act on "check all fields and try again".
+ * Surface the API's actual complaint instead of a generic failure. The axios
+ * interceptor turns 400s into ApiError (message + details) — looking only at
+ * `response.data` always fell through to the generic line.
  */
 function pricingApiError(err: unknown): string {
-  const data = (err as { response?: { data?: unknown } })?.response?.data;
-  if (typeof data === 'string') return data;
+  if (isApiError(err) && err.message.trim()) {
+    return err.message.trim();
+  }
+  const data =
+    (isApiError(err) ? err.details : undefined)
+    ?? (err as { response?: { data?: unknown } })?.response?.data;
+  if (typeof data === 'string' && data.trim()) return data.trim();
   if (data && typeof data === 'object') {
     const parts: string[] = [];
     for (const [field, value] of Object.entries(data as Record<string, unknown>)) {
@@ -184,6 +190,7 @@ function pricingApiError(err: unknown): string {
     }
     if (parts.length > 0) return parts.join(' · ');
   }
+  if (err instanceof Error && err.message.trim()) return err.message.trim();
   return 'Failed to save pricing rate. Check all fields and try again.';
 }
 
