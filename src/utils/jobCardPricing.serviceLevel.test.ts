@@ -85,4 +85,19 @@ describe('service-level pricing', () => {
     expect(priced[0].taxableAmount).toBe(1050);
     expect(priced[0].gstAmount).toBe(189);
   });
+
+  it('refreshes taxable GST after a manual booking amount edit', () => {
+    const loaded = applyGstModeToServiceItems(
+      [{ service: 'Cockroach Standard', plan: 'One Time Service', area: '1 BHK', baseAmount: 1400, discount: 0, amount: 1400 }],
+      'GST_EXCLUSIVE',
+    );
+    expect(loaded[0].taxableAmount).toBe(1400);
+
+    const edited = applyGstModeToServiceItems(
+      [{ ...loaded[0], baseAmount: 1600, discount: 0, amount: 1600 }],
+      'GST_EXCLUSIVE',
+    );
+    expect(edited[0].taxableAmount).toBe(1600);
+    expect(edited[0].amount).toBe(1888);
+  });
 });

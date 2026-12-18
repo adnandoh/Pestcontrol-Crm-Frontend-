@@ -583,15 +583,23 @@ const EditJobCard: React.FC = () => {
     setIsPriceManuallyEdited(false);
   };
 
+  const withExclusiveGst = (items: ServiceItemConfig[]) =>
+    applyGstModeToServiceItems(items, 'GST_EXCLUSIVE');
+
   const syncTotalsFromItems = (items: ServiceItemConfig[]) => {
     const totals = summarizeServicePricing(items);
+    const gstTotals = summarizeGstPricing(items);
     setPriceBreakdown(priceLinesFromServiceItems(items));
     setFormData((prev) => ({
       ...prev,
-      price: totals.finalAmount.toFixed(2),
+      // Amount is the GST-exclusive base. After Edit load, line items keep
+      // taxableAmount; using finalAmount/stale taxable made the total look frozen.
+      price: (gstTotals.taxable > 0 ? gstTotals.taxable : totals.finalAmount).toFixed(2),
       discount_amount: totals.totalDiscount,
     }));
     setIsPriceManuallyEdited(true);
+    setGstMode('GST_EXCLUSIVE');
+    setApplyGstMode(true);
   };
 
   const handleServiceBaseAmountChange = (service: string, baseAmount: number) => {
@@ -610,8 +618,9 @@ const EditJobCard: React.FC = () => {
               ...priced,
             },
           ];
-      syncTotalsFromItems(next);
-      return next;
+      const gstItems = withExclusiveGst(next);
+      syncTotalsFromItems(gstItems);
+      return gstItems;
     });
   };
 
@@ -634,8 +643,9 @@ const EditJobCard: React.FC = () => {
               ...priced,
             },
           ];
-      syncTotalsFromItems(next);
-      return next;
+      const gstItems = withExclusiveGst(next);
+      syncTotalsFromItems(gstItems);
+      return gstItems;
     });
   };
 
@@ -707,17 +717,28 @@ const EditJobCard: React.FC = () => {
       setSubmitError('');
       // Ensure schedule_datetime is in ISO format
       const manualPrice = finalPrice;
+      const pricedForCompare = applyGstMode
+        ? applyGstModeToServiceItems(
+            serviceItems.map((item) => normalizeServiceItemConfig(item as any)),
+            gstMode,
+          )
+        : serviceItems;
+      const currentTaxable = summarizeGstPricing(pricedForCompare).taxable;
+      // Prefer the typed Amount. Stale taxableAmount used to make save resend
+      // the old booking total even after staff changed Base Price / Amount.
       const shouldRedistribute =
-        isPriceManuallyEdited
-        && manualPrice > 0
-        && !serviceItemsMatchPrice(serviceItems, manualPrice);
+        manualPrice > 0
+        && (
+          (isPriceManuallyEdited && !serviceItemsMatchPrice(serviceItems, manualPrice))
+          || (currentTaxable > 0 && Math.abs(currentTaxable - manualPrice) > 0.009)
+        );
       const normalizedForSubmit = (
-        shouldRedistribute && !applyGstMode
+        shouldRedistribute
           ? syncServiceItemAmountsToTotal(serviceItems, manualPrice)
           : serviceItems
       ).map((item) => normalizeServiceItemConfig(item as any));
-      const itemsForPricing = applyGstMode
-        ? applyGstModeToServiceItems(normalizedForSubmit, gstMode)
+      const itemsForPricing = applyGstMode || shouldRedistribute
+        ? applyGstModeToServiceItems(normalizedForSubmit, 'GST_EXCLUSIVE')
         : normalizedForSubmit;
       const itemsForSubmit = itemsForPricing.map((item) => ({
         service: item.service,
@@ -729,14 +750,12 @@ const EditJobCard: React.FC = () => {
       }));
       const pricingTotals = summarizeServicePricing(itemsForPricing);
       const gstTotals = summarizeGstPricing(itemsForPricing);
-      const agreedBase = applyGstMode
-        ? (gstTotals.taxable > 0 ? gstTotals.taxable : manualPrice)
+      const agreedBase = manualPrice > 0
+        ? manualPrice
         : (
-          shouldRedistribute && manualPrice > 0
-            ? manualPrice
-            : pricingTotals.finalAmount > 0
-              ? pricingTotals.finalAmount
-              : manualPrice
+          gstTotals.taxable > 0
+            ? gstTotals.taxable
+            : pricingTotals.finalAmount
         );
       const submitData = {
         ...formData,
@@ -1404,9 +1423,14 @@ const EditJobCard: React.FC = () => {
                       setIsPriceManuallyEdited(true);
                       const parsed = Number.parseFloat(nextPrice);
                       if (!Number.isNaN(parsed) && serviceItems.length > 0) {
-                        const syncedItems = syncServiceItemAmountsToTotal(serviceItems, parsed);
+                        const syncedItems = applyGstModeToServiceItems(
+                          syncServiceItemAmountsToTotal(serviceItems, parsed),
+                          'GST_EXCLUSIVE',
+                        );
                         setServiceItems(syncedItems);
                         setPriceBreakdown(priceLinesFromServiceItems(syncedItems, priceBreakdown));
+                        setGstMode('GST_EXCLUSIVE');
+                        setApplyGstMode(true);
                       }
                     }} 
                     className="w-full h-10 pl-9 pr-3 text-sm font-bold border-gray-300 rounded-lg outline-none text-blue-700 bg-white shadow-sm" 
