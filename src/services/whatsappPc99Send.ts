@@ -146,21 +146,30 @@ export async function sendTechAssignedPairApi(
   return { customer, technician };
 }
 
+export async function sendFeedbackRequestApi(
+  job: JobWhatsAppSource,
+  opts?: SendOpts & { feedbackLink?: string },
+): Promise<boolean> {
+  const feedbackLink = opts?.feedbackLink;
+  return sendTemplate({
+    phone: phoneForCustomer(job),
+    templateName: PC99_TEMPLATES.feedbackRequest.name,
+    bodyParams: paramsFeedbackRequest(job, feedbackLink),
+    label: PC99_TEMPLATES.feedbackRequest.label,
+    opts: {
+      ...opts,
+      notifySuccess: opts?.notifySuccess ?? true,
+      customerName: job.client_name || undefined,
+      externalId: opts?.externalId || `feedback:${job.id}:${Date.now()}`,
+    },
+  });
+}
+
 export async function sendBookingDonePairApi(
   job: JobWhatsAppSource,
   opts?: SendOpts,
 ): Promise<{ feedback: boolean; guidelines: boolean }> {
-  const feedback = await sendTemplate({
-    phone: phoneForCustomer(job),
-    templateName: PC99_TEMPLATES.feedbackRequest.name,
-    bodyParams: paramsFeedbackRequest(job),
-    label: PC99_TEMPLATES.feedbackRequest.label,
-    opts: {
-      ...opts,
-      customerName: job.client_name || undefined,
-      externalId: `feedback:${job.id}`,
-    },
-  });
+  const feedback = await sendFeedbackRequestApi(job, opts);
   const guidelines = await sendTemplate({
     phone: phoneForCustomer(job),
     templateName: PC99_TEMPLATES.afterServiceGuidelines.name,

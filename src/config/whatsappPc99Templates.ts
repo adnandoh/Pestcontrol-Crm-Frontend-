@@ -168,12 +168,12 @@ export function paramsTechCustomerDetails(
 }
 
 /** {{1}} name, {{2}} booking, {{3}} service, {{4}} feedback URL */
-export function paramsFeedbackRequest(job: JobWhatsAppSource): string[] {
+export function paramsFeedbackRequest(job: JobWhatsAppSource, feedbackLink?: string): string[] {
   return [
     str(job.client_name, 'Customer'),
     bookingIdOf(job),
     str(job.service_type, 'Pest Control'),
-    feedbackLinkForBooking(job.id),
+    str(feedbackLink, feedbackLinkForBooking(job.id)),
   ];
 }
 

@@ -24,7 +24,6 @@ import { openWhatsApp, whatsAppTemplates } from '../utils/whatsapp';
 import {
   fireAndForget,
   sendBookingCancelledApi,
-  sendBookingDonePairApi,
 } from '../services/whatsappPc99Send';
 import CopyablePhone from '../components/crm/CopyablePhone';
 import TodayTechnicianReport from '../components/crm/TodayTechnicianReport';
@@ -561,7 +560,10 @@ const JobCards: React.FC = () => {
       await enhancedApiService.updateJobCard(jobId, payload);
       if (newStatus === 'Done') {
         const job = jobCards.find((row) => row.id === jobId);
-        if (job) fireAndForget(sendBookingDonePairApi(job));
+        if (job) {
+          setSelectedJobCard({ ...job, status: 'Done' });
+          setShowFeedbackModal(true);
+        }
       }
       loadJobCards(pagination.current, filters);
       refreshCounts();
@@ -589,7 +591,10 @@ const JobCards: React.FC = () => {
         has_extra_amount: payload.hasExtraAmount,
         extra_amount: payload.extraAmount,
       });
-      if (job) fireAndForget(sendBookingDonePairApi(job));
+      if (job) {
+        setSelectedJobCard({ ...job, status: 'Done' });
+        setShowFeedbackModal(true);
+      }
       setDoneId(null);
       loadJobCards(pagination.current, filters);
       refreshCounts();
@@ -610,9 +615,12 @@ const JobCards: React.FC = () => {
   const completeBookingWithoutPayment = async (jobId: number) => {
     try {
       setLoading(true);
-      const job = jobCards.find((row) => row.id === jobId);
+      const job = jobCards.find((row) => row.id === jobId) || selectedJobCard;
       await enhancedApiService.updateJobCard(jobId, { status: 'Done' });
-      if (job) fireAndForget(sendBookingDonePairApi(job));
+      if (job) {
+        setSelectedJobCard({ ...job, status: 'Done' });
+        setShowFeedbackModal(true);
+      }
       loadJobCards(pagination.current, filters);
       refreshCounts();
     } catch (error) {

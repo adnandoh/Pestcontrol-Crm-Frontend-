@@ -15,7 +15,6 @@ import {
   fireAndForget,
   sendBookingCancelledApi,
   sendBookingConfirmationApi,
-  sendBookingDonePairApi,
 } from '../services/whatsappPc99Send';
 import CopyablePhone from '../components/crm/CopyablePhone';
 import dayjs from 'dayjs';
@@ -838,9 +837,7 @@ const EditJobCard: React.FC = () => {
         fireAndForget(sendBookingConfirmationApi(waJob));
         notify.success('Booking saved. WhatsApp confirmation sent with the final price.');
       }
-      if (nextStatus === 'Done' && previousStatus !== 'Done') {
-        fireAndForget(sendBookingDonePairApi(waJob));
-      } else if (nextStatus === 'Cancelled' && previousStatus !== 'Cancelled') {
+      if (nextStatus === 'Cancelled' && previousStatus !== 'Cancelled') {
         fireAndForget(sendBookingCancelledApi(waJob));
       }
       navigate('/jobcards');

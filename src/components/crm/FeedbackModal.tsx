@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Star, MessageSquare, Link as LinkIcon, Send, Copy, Check } from 'lucide-react';
 import { Button, Modal } from '../ui';
 import { enhancedApiService } from '../../services/api.enhanced';
+import { sendFeedbackRequestApi } from '../../services/whatsappPc99Send';
 import type { JobCard } from '../../types';
 import { showAlert } from '../../utils/notify';
 
@@ -15,15 +16,25 @@ interface FeedbackModalProps {
 const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard, onSuccess }) => {
   const [activeFlow, setActiveFlow] = useState<'manual' | 'link' | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
   const [generatedLink, setGeneratedLink] = useState<{ link: string; token: string } | null>(null);
-  
-  // Manual feedback form state
+
   const [manualData, setManualData] = useState({
     rating: 5,
     remark: '',
-    technician_behavior: 'excellent' as 'excellent' | 'good' | 'average' | 'poor'
+    technician_behavior: 'excellent' as 'excellent' | 'good' | 'average' | 'poor',
   });
+
+  useEffect(() => {
+    if (!isOpen) {
+      setActiveFlow(null);
+      setLoading(false);
+      setSending(false);
+      setCopied(false);
+      setGeneratedLink(null);
+    }
+  }, [isOpen]);
 
   if (!jobCard) return null;
 
@@ -48,11 +59,18 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard,
     }
   };
 
-  const handleShareWhatsApp = () => {
-    if (generatedLink) {
-      const message = `Hello ${jobCard.client_name} 👋\n\nThank you for choosing PestControl99.\n\nPlease rate your recent service experience:\n\n${generatedLink.link}\n\nYour feedback helps us improve our service 🙏`;
-      const encodedMessage = encodeURIComponent(message);
-      window.open(`https://wa.me/${jobCard.client_mobile}?text=${encodedMessage}`, '_blank');
+  const handleShareWhatsApp = async () => {
+    if (!generatedLink || sending) return;
+    try {
+      setSending(true);
+      const sent = await sendFeedbackRequestApi(jobCard, {
+        feedbackLink: generatedLink.link,
+        notifySuccess: true,
+        notifyError: true,
+      });
+      if (sent) onSuccess?.();
+    } finally {
+      setSending(false);
     }
   };
 
@@ -61,7 +79,7 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard,
       setLoading(true);
       await enhancedApiService.createManualFeedback({
         booking: jobCard.id,
-        ...manualData
+        ...manualData,
       });
       showAlert('Feedback saved successfully!');
       onSuccess?.();
@@ -100,7 +118,7 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard,
               <LinkIcon className="h-6 w-6 text-purple-600" />
             </div>
             <span className="text-sm font-bold text-purple-900">Generate Link</span>
-            <span className="text-[10px] text-purple-600 mt-1 uppercase font-black">WhatsApp Share</span>
+            <span className="text-[10px] text-purple-600 mt-1 uppercase font-black">WhatsApp API</span>
           </button>
         </div>
       ) : activeFlow === 'manual' ? (
@@ -132,7 +150,7 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard,
               <label className="text-[10px] font-black text-gray-500 uppercase mb-1 block">Technician Behavior</label>
               <select
                 value={manualData.technician_behavior}
-                onChange={(e) => setManualData({ ...manualData, technician_behavior: e.target.value as any })}
+                onChange={(e) => setManualData({ ...manualData, technician_behavior: e.target.value as 'excellent' | 'good' | 'average' | 'poor' })}
                 className="w-full p-2.5 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500/20 font-bold"
               >
                 <option value="excellent">Excellent</option>
@@ -156,9 +174,9 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard,
 
           <div className="flex gap-2 pt-4">
             <Button variant="outline" fullWidth onClick={() => setActiveFlow(null)}>Cancel</Button>
-            <Button 
-              fullWidth 
-              onClick={handleSaveManual} 
+            <Button
+              fullWidth
+              onClick={handleSaveManual}
               loading={loading}
               className="bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200"
             >
@@ -203,26 +221,28 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, jobCard,
                     <Send className="h-4 w-4 text-green-600" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-green-900 uppercase">Message Template</h4>
+                    <h4 className="text-xs font-black text-green-900 uppercase">Send to customer</h4>
                     <p className="text-[11px] text-green-700 font-medium mt-1 leading-relaxed">
-                      "Hello {jobCard.client_name} 👋... Your feedback helps us improve our service 🙏"
+                      WhatsApp API will send the feedback link to {jobCard.client_mobile || 'the customer number'}.
                     </p>
                   </div>
                 </div>
               </div>
 
-              <Button 
-                fullWidth 
+              <Button
+                fullWidth
                 onClick={handleShareWhatsApp}
+                loading={sending}
+                disabled={sending}
                 className="bg-[#25D366] hover:bg-[#128C7E] shadow-[#25D366]/20 h-12"
               >
-                <Send className="h-4 w-4 mr-2" /> Share on WhatsApp
+                <Send className="h-4 w-4 mr-2" /> Send feedback link on WhatsApp
               </Button>
             </div>
           ) : (
-             <div className="py-12 text-center text-red-500 font-bold uppercase">
-               Failed to generate link
-             </div>
+            <div className="py-12 text-center text-red-500 font-bold uppercase">
+              Failed to generate link
+            </div>
           )}
         </div>
       )}
