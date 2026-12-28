@@ -227,6 +227,17 @@ input[type="number"] {
   -moz-appearance: textfield; /* Firefox */
 }
 
+/* iOS Safari zooms the page when a focused field is under 16px.
+   -webkit-touch-callout exists only on iOS/iPadOS, so other devices keep their sizes. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not([type='submit']),
+  select,
+  textarea,
+  .location-select__input-container {
+    font-size: 16px !important;
+  }
+}
+
 /* Dashboard Animations */
 @keyframes fadeUp {
   from {
